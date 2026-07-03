@@ -1,0 +1,16 @@
+{
+  "name": "Digital Tracker",
+  "short_name": "Digital Tracker",
+  "description": "Campaign Operations & Performance Analytics",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#db0011",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

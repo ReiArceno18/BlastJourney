@@ -3,38 +3,57 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Blast Journey Tracker</title>
+  <title>Digital Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23db0011' d='M13.13 22.19L11.5 18.36L17 13L11.64 7.36L7.81 5.73L22 2L13.13 22.19M7.84 18.17C7.31 18.7 6.63 19 5.83 19C4.24 19 3 17.76 3 16.17C3 15.37 3.3 14.69 3.83 14.16L12 6L18 12L7.84 18.17Z'/></svg>">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="utils.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <header>
   <div class="logo"><svg viewBox="0 0 24 24"><path d="M13.13 22.19L11.5 18.36L17 13L11.64 7.36L7.81 5.73L22 2L13.13 22.19M7.84 18.17C7.31 18.7 6.63 19 5.83 19C4.24 19 3 17.76 3 16.17C3 15.37 3.3 14.69 3.83 14.16L12 6L18 12L7.84 18.17Z"/></svg></div>
-  <h1>Blast Journey Tracker</h1>
-  <span class="sub">HSBC Email Operations</span>
+  <h1>Digital Data</h1>
+  <span class="sub">Campaign Operations</span>
   <div class="hdr-r">
     <span id="gStatus">No data loaded</span>
-    <button id="resetBtn" onclick="resetApp()" style="display:none; background:var(--surface); border:1px solid var(--border); border-radius:7px; padding:6px 14px; font-size:11px; font-weight:700; cursor:pointer; font-family:inherit; transition: all 0.2s">🔄 New Run</button>
-    <button id="dlAllBtn" onclick="dlAll()">⬇ Export All Sheets</button>
+    <div class="pill hdr-pill" id="orphanToggleWrap" style="display:none">
+      <input type="checkbox" id="inclOrphans" checked>
+      <label for="inclOrphans" title="Include opens from emails sent before the selected blast period.">Include Prior Blast Opens</label>
+    </div>
+    <button id="resetBtn" class="hdr-btn" style="display:none">🔄 New Run</button>
+    <button id="dlUnmatchedBtn" class="hdr-btn btn-warn" style="display:none">⚠️ Export Unmatched</button>
+    <button id="dlAllBtn" class="hdr-btn main-dl">⬇ Export All Sheets</button>
   </div>
 </header>
 
 <div class="tabs">
-  <button class="tbtn active" onclick="sw('upload',this)">Upload &amp; Run</button>
-  <button class="tbtn" onclick="sw('performance',this)">Performance</button>
-  <button class="tbtn" onclick="sw('charts',this)">Charts</button>
-  <button class="tbtn" onclick="sw('journey',this)">Journey Detail</button>
-  <button class="tbtn" onclick="sw('chcode',this)">CHCODE View</button>
+  <button class="tbtn active" data-tab="upload">Upload &amp; Run</button>
+  <button class="tbtn" data-tab="performance">Performance</button>
+  <button class="tbtn" data-tab="charts">Charts</button>
+  <button class="tbtn" data-tab="chcode">CHCODE View</button>
+  <button class="tbtn" data-tab="bcrm">BCRM Detail</button>
+  <button class="tbtn" data-tab="journey">Journey Detail</button>
+  <button class="tbtn" data-tab="replies">Replies</button>
 </div>
 
 <!-- TAB 1 -->
 <div class="tab-panel active" id="tab-upload"><div class="cont">
   <div class="err" id="errBox"></div>
+  <div id="warnWrap"></div>
   <div class="up-grid">
+    <div class="up-card" id="dbCard">
+      <input type="file" id="dbInput" multiple accept=".xlsx,.xls,.csv">
+      <div class="up-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M4 7v10c0 1.1.9 2 2 2h12a2 2 0 002-2V7M4 7a2 2 0 012-2h12a2 2 0 012 2M4 7l8 4 8-4M12 11v8"/></svg></div>
+      <h3>Master Database</h3>
+      <p>Drop the main client inventory.<br>Used for <strong>Endorsement/Pullout</strong> gaps.</p>
+      <div id="dbPreview" class="f-list" style="display:none"></div>
+      <div id="dbCnt" style="display:none"><span class="fbadge" id="dbTxt" style="background:var(--co)"></span></div>
+    </div>
     <div class="up-card" id="blastCard">
-      <input type="file" id="blastInput" multiple accept=".xlsx,.xls">
+      <input type="file" id="blastInput" multiple accept=".xlsx,.xls,.csv">
       <div class="up-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></div>
       <h3>Blast Files</h3>
       <p>Drop all daily blast xlsx files.<br>Date from filename: <strong>DD-MM-YY …</strong></p>
@@ -42,17 +61,34 @@
       <div id="blastCnt" style="display:none"><span class="fbadge" id="blastTxt"></span></div>
     </div>
     <div class="up-card" id="eventCard">
-      <input type="file" id="eventInput" accept=".xlsx,.xls">
+      <input type="file" id="eventInput" multiple accept=".xlsx,.xls,.csv">
       <div class="up-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg></div>
-      <h3>Email Event File</h3>
-      <p>Single xlsx with sheets:<br><strong>Processed · Delivered · Opened · Bounce · Dropped · SpamReport</strong></p>
+      <h3>Email Event Files</h3>
+      <p>Drop 6 individual files or a single workbook:<br><strong>Processed · Delivered · Opened · Bounced · Dropped · Spam</strong></p>
+      <div id="eventPreview" class="f-list" style="display:none"></div>
       <div id="eventCnt" style="display:none"><span class="fbadge" id="eventTxt"></span></div>
+    </div>
+    <div class="up-card" id="bcrmCard">
+      <input type="file" id="bcrmInput" multiple accept=".xlsx,.xls,.csv">
+      <div class="up-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2m8-10a4 4 0 014-4 4 4 0 11-4 4zm6 2l2 2 4-4"/></svg></div>
+      <h3>BCRM Extraction</h3>
+      <p>Drop agent effort files (Jan Status, etc.)<br>Linkage Key: <strong>CHCODE (Col C)</strong></p>
+      <div id="bcrmPreview" class="f-list" style="display:none"></div>
+      <div id="bcrmCnt" style="display:none"><span class="fbadge" id="bcrmTxt" style="background:var(--co)"></span></div>
+    </div>
+    <div class="up-card" id="replyCard">
+      <input type="file" id="replyInput" multiple accept=".xlsx,.xls,.csv">
+      <div class="up-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg></div>
+      <h3>Inbound Replies</h3>
+      <p>Drop the reply export file.<br>Status: <strong>Inbox, Dispute, Pay, etc.</strong></p>
+      <div id="replyPreview" class="f-list" style="display:none"></div>
+      <div id="replyCnt" style="display:none"><span class="fbadge" id="replyTxt" style="background:var(--cp)"></span></div>
     </div>
   </div>
   <div class="run-wrap">
-    <button id="runBtn" onclick="run()">
+    <button id="runBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      Run Tracker
+      Analyze Data
     </button>
   </div>
   <div id="progWrap"><div class="pg-bg"><div class="pg-fill" id="pgFill"></div></div><div id="progMsg"></div></div>
@@ -68,10 +104,13 @@
 
 <div class="tab-panel" id="tab-performance">
   <div class="sub-tabs">
-    <button class="stbtn active" onclick="swPerf('ov',this)">Overview</button>
-    <button class="stbtn" onclick="swPerf('bs',this)">Subject Performance</button>
-    <button class="stbtn" onclick="swPerf('bd',this)">Daily Performance</button>
-    <button class="stbtn" onclick="swPerf('bw',this)">Weekly Performance</button>
+    <button class="stbtn active" data-perf="ov">Overview</button>
+    <button class="stbtn" data-perf="bs">Subject Performance</button>
+    <button class="stbtn" data-perf="si">Subject Insights</button>
+    <button class="stbtn" data-perf="bd">Daily Performance</button>
+    <button class="stbtn" data-perf="bw">Weekly Performance</button>
+    <button class="stbtn" id="stbtn-ap" style="display:none" data-perf="ap">Account Penetration</button>
+    <button class="stbtn" id="stbtn-mo" style="display:none" data-perf="mo">Monthly Performance</button>
   </div>
   <div class="perf-section active" id="perf-ov"><div class="cont" id="ovCont">
     <div class="empty"><div class="ic">📊</div>Run the tracker first.</div>
@@ -79,11 +118,20 @@
   <div class="perf-section" id="perf-bs"><div class="cont" id="bsCont">
     <div class="empty"><div class="ic">📧</div>Run the tracker first.</div>
   </div></div>
+  <div class="perf-section" id="perf-si"><div class="cont" id="siCont">
+    <div class="empty"><div class="ic">📈</div>Run the tracker first.</div>
+  </div></div>
   <div class="perf-section" id="perf-bd"><div class="cont" id="bdCont">
     <div class="empty"><div class="ic">📅</div>Run the tracker first.</div>
   </div></div>
   <div class="perf-section" id="perf-bw"><div class="cont" id="bwCont">
     <div class="empty"><div class="ic">🗓️</div>Run the tracker first.</div>
+  </div></div>
+  <div class="perf-section" id="perf-mo"><div class="cont" id="monthlyCont">
+    <div class="empty"><div class="ic">📈</div>Run the tracker first.</div>
+  </div></div>
+  <div class="perf-section" id="perf-ap"><div class="cont" id="apCont">
+    <div class="empty"><div class="ic">🎯</div>Run the tracker first.</div>
   </div></div>
 </div>
 
@@ -103,20 +151,36 @@
   </div>
 </div>
 
+<div class="tab-panel" id="tab-replies">
+  <div class="cont" id="repliesCont">
+    <div class="empty"><div class="ic">💬</div>Run the tracker first.</div>
+  </div>
+</div>
+
 <div class="tab-panel" id="tab-chcode">
   <div class="cont" id="chCont">
     <div class="empty"><div class="ic">🆔</div>Run the tracker first.</div>
   </div>
 </div>
 
-<!-- Back to Top Button -->
-<button id="backToTop" onclick="scrollToTop()" title="Go to top">↑</button>
+<div class="tab-panel" id="tab-bcrm">
+  <div class="cont" id="bcrmCont">
+    <div class="empty"><div class="ic">📋</div>Run the tracker first.</div>
+  </div>
+</div>
 
-<script src="app.js"></script>
+<!-- Back to Top Button -->
+<button id="backToTop" title="Go to top">↑</button>
+
+<!-- Core Logic -->
+<script src="core.js"></script>
+<script src="render.js"></script>
+<script src="chcode.js"></script>
 <script src="journey.js"></script>
 <script src="charts.js"></script>
-<script src="render.js"></script>
-<script src="core.js"></script>
-<script src="chcode.js"></script>
+<script src="bcrm.js"></script>
+<script src="penetration.js"></script>
+<script src="replies.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
